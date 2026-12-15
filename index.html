@@ -6,13 +6,15 @@
 <title>Pogo Doodle</title>
 <meta name="claude:search" content="A hand-drawn 2D pogo stick platformer where a stick figure bounces ever higher on floating notebook-doodle platforms. Arrow keys tilt the pogo stick, and each bounce launches the figure in the direction the stick points, following ballistic physics with no steering in the air. Looks like ballpoint pen and highlighter sketches on lined notebook paper. Similar to Doodle Jump style vertical jumpers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Patrick+Hand&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Patrick+Hand&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffd84d,#151b3d);--ink:light-dark(#1f2a6b,#ffe27a);--soft:light-dark(#3b4690,#c9cdf0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'Patrick Hand',system-ui,sans-serif;overflow-x:clip}
 h1{font:400 clamp(38px,7vw,52px)/1.05 'Gochi Hand',cursive;margin:0}
+html[lang^=zh] h1,html[lang^=zh] .pad button,html[lang^=zh] #entry label,html[lang^=zh] .btn,html[lang^=zh] .board h2,html[lang^=zh] .lang{font-family:'ZCOOL KuaiLe','Gochi Hand',cursive}
+.lang{margin-top:8px;min-height:44px;padding:0 16px;font:18px 'Patrick Hand','ZCOOL KuaiLe',sans-serif;color:var(--ink);background:transparent;border:2px solid var(--ink);border-radius:12px 9px 14px 8px;cursor:pointer}.lang:focus-visible{outline:3px dashed #e8457a;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -35,8 +37,9 @@ kbd{font:inherit;border:2px solid currentColor;border-radius:6px;padding:0 6px}
 </style>
 <main>
   <header>
-    <h1>Pogo Doodle</h1>
-    <p>Bounce as high as the notebook goes.</p>
+    <h1 data-i="title">Pogo Doodle</h1>
+    <p data-i="sub">Bounce as high as the notebook goes.</p>
+    <button id="lg" class="lang" type="button">中文</button>
   </header>
 <style>
 .wrap{display:flex;flex-wrap:wrap;gap:22px 28px;justify-content:center;align-items:flex-start;width:100%}
@@ -70,29 +73,56 @@ kbd{font:inherit;border:2px solid currentColor;border-radius:6px;padding:0 6px}
   <div class="col">
   <div class="card"><canvas id="c" tabindex="0" aria-label="Pogo Doodle game"></canvas>
     <form id="entry" hidden autocomplete="off">
-      <label for="nm">New high score! <b id="entryH"></b><br>Who's this?</label>
+      <label for="nm"><span data-i="newHi">New high score!</span> <b id="entryH"></b><br><span data-i="who">Who's this?</span></label>
       <input id="nm" maxlength="14" placeholder="your name">
-      <div><button class="btn" type="submit">Save</button><button class="btn alt" type="button" id="skip">Skip</button></div>
+      <div><button class="btn" type="submit" data-i="save">Save</button><button class="btn alt" type="button" id="skip" data-i="skip">Skip</button></div>
     </form>
   </div>
   <div class="pad">
-    <button id="bl" aria-label="Tilt left">◀ tilt</button>
-    <button id="br" aria-label="Tilt right">tilt ▶</button>
+    <button id="bl" aria-label="Tilt left" data-i="tl">◀ tilt</button>
+    <button id="br" aria-label="Tilt right" data-i="tr">tilt ▶</button>
   </div>
   <div class="row2"><button id="bm" class="btn alt" type="button" aria-pressed="true">Music: on</button><button id="bt" class="btn alt" type="button" aria-pressed="true">Phone tilt: on</button></div>
   <p class="tmsg" id="tmsg" role="status"></p>
   </div>
   <section class="board" aria-labelledby="hsT">
-    <h2 id="hsT">High scores</h2>
+    <h2 id="hsT" data-i="hs">High scores</h2>
     <ol id="hs"></ol>
-    <p class="empty" id="hsEmpty">No scores yet. Go fall off something!</p>
-    <p class="note">Top 10, kept in this browser.</p>
+    <p class="empty" id="hsEmpty" data-i="empty">No scores yet. Go fall off something!</p>
+    <p class="note" data-i="note">Top 10, kept in this browser.</p>
   </section>
   </div>
-  <p class="help"><kbd>←</kbd> <kbd>→</kbd> tilt the pogo. You always launch straight along the stick: → leans it right and you hop right, ← leans it left and you hop left. You can't steer mid-air. Fly off either side of the page and it's over. <kbd>Space</kbd> or a tap restarts after a fall.</p>
+  <p class="help" id="help"><kbd>←</kbd> <kbd>→</kbd> tilt the pogo. You always launch straight along the stick: → leans it right and you hop right, ← leans it left and you hop left. You can't steer mid-air. Fly off either side of the page and it's over. <kbd>Space</kbd> or a tap restarts after a fall.</p>
 </main>
 <script>
 {
+/* ---------- languages ---------- */
+const T={
+ en:{title:'Pogo Doodle',sub:'Bounce as high as the notebook goes.',lg:'中文',tl:'◀ tilt',tr:'tilt ▶',tlA:'Tilt left',trA:'Tilt right',
+  newHi:'New high score!',who:"Who's this?",ph:'your name',save:'Save',skip:'Skip',anon:'Anonymous',hs:'High scores',
+  empty:'No scores yet. Go fall off something!',note:'Top 10, kept in this browser.',rm:'Remove',
+  music:'Music',tilt:'Phone tilt',on:'on',off:'off',
+  blocked:'The tilt sensor is blocked where this page is open, so use the buttons or touch the sides.',
+  denied:'Tilt sensor access was not allowed. Use the buttons or touch the sides.',tiltHint:'Tilt your phone left or right to lean.',
+  help:'<kbd>←</kbd> <kbd>→</kbd> tilt the pogo. You always launch straight along the stick: → leans it right and you hop right, ← leans it left and you hop left. You can\'t steer mid-air. Fly off either side of the page and it\'s over. <kbd>Space</kbd> or a tap restarts after a fall.',
+  m:'m',best:'best ',yourBest:'your best',oops:'Oops!',offPage:'Off the page!',reached:'you reached ',newBest:'new best!',bestC:'best: ',again:'space or tap to try again',go:'GO!',
+  pops:['boing!','sproing!','yay!','bwoing!','hop!'],record:'New record!',
+  yells:['Wheee!','Yahoo!','Woo-hoo!','Yippee!','Hoo-hah!','Yee-haw!','Higher!','Look at me!','Wa-hoo!','Weee-hee!']},
+ zh:{title:'蹦蹦涂鸦',sub:'在笔记本上一路蹦到最高！',lg:'English',tl:'◀ 左倾',tr:'右倾 ▶',tlA:'向左倾',trA:'向右倾',
+  newHi:'新高分！',who:'你是谁？',ph:'你的名字',save:'保存',skip:'跳过',anon:'无名氏',hs:'排行榜',
+  empty:'还没有成绩，快去摔一跤吧！',note:'前 10 名，保存在本浏览器中。',rm:'删除',
+  music:'音乐',tilt:'体感',on:'开',off:'关',
+  blocked:'当前页面无法使用体感，请用按钮或点屏幕两侧。',denied:'未获得体感权限，请用按钮或点屏幕两侧。',tiltHint:'左右倾斜手机来控制。',
+  help:'<kbd>←</kbd> <kbd>→</kbd> 控制倾斜。每次弹跳都会沿着杆的方向飞出：按 → 向右倾、往右跳；按 ← 向左倾、往左跳。空中无法转向，飞出纸的两边就结束了。摔下后按 <kbd>空格</kbd> 或点一下重新开始。',
+  m:'米',best:'最佳 ',yourBest:'你的最佳',oops:'哎呀！',offPage:'飞出纸外了！',reached:'你到达了 ',newBest:'新纪录！',bestC:'最佳：',again:'按空格或点一下再来',go:'加油！',
+  pops:['嘣！','啵嘤！','耶！','蹦！','跳！'],record:'新纪录！',
+  yells:['呜呼！','耶！','冲呀！','好耶！','飞起来！','更高！','看我的！','哇哦！','太棒啦！','嘿哈！']}
+};
+let lang='en';
+try{lang=localStorage.getItem('pogoLang')||((navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en')}catch(e){}
+if(!T[lang])lang='en';
+const t=k=>T[lang][k];
+const FONT=()=>lang==='zh'?'"ZCOOL KuaiLe","Gochi Hand",cursive':'"Gochi Hand",cursive';
 const W=480,H=720,G=860,GD=660,V0=625,L=48,MAXA=1.0,ROT=1.6,ACC=7,SQ=.14;
 const HMAX=V0*V0/(2*G),GAPMAX=HMAX*0.72,GAPMIN=40;
 const INK0='#1f2a6b',PAPER0='#fbf8ef';let INK=INK0,PAPER=PAPER0;
@@ -118,8 +148,8 @@ function renderScores(){
     const li=document.createElement('li');if(o.id===newId)li.className='new';
     const r=document.createElement('span');r.className='r';r.textContent=(i+1)+'.';
     const n=document.createElement('span');n.className='n';n.textContent=o.n;n.title=o.n;
-    const h=document.createElement('span');h.className='h';h.textContent=o.h+'m';
-    const x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label','Remove '+o.n+', '+o.h+' m');
+    const h=document.createElement('span');h.className='h';h.textContent=o.h+t('m');
+    const x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label',t('rm')+' '+o.n+', '+o.h+' '+t('m'));
     x.addEventListener('click',()=>{scores=scores.filter(s=>s.id!==o.id);best=scores.length?scores[0].h:0;saveScores();renderScores()});
     li.append(r,n,h,x);ol.append(li);
   });
@@ -130,7 +160,7 @@ function openEntry(){keys.L=keys.R=false;$('entryH').textContent=maxH+'m';nm.val
 function closeEntry(){entry.hidden=true;nm.blur()}
 entry.addEventListener('submit',e=>{
   e.preventDefault();
-  const n=nm.value.trim().slice(0,14)||'Anonymous';
+  const n=nm.value.trim().slice(0,14)||t('anon');
   lastName=n;try{localStorage.setItem('pogoName',n)}catch(e){}
   newId=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   scores.push({n,h:maxH,id:newId});scores.sort((a,b)=>b.h-a.h);scores=scores.slice(0,10);
@@ -140,15 +170,15 @@ $('skip').addEventListener('click',closeEntry);
 renderScores();
 {
   const bt=$('bt'),msg=$('tmsg'),touch=matchMedia('(pointer:coarse)').matches;
-  const set=on=>{gyro.on=on;bt.textContent='Phone tilt: '+(on?'on':'off');bt.setAttribute('aria-pressed',on)};
+  const set=on=>{gyro.on=on;bt.textContent=t('tilt')+(lang==='zh'?'：':': ')+t(on?'on':'off');bt.setAttribute('aria-pressed',on)};
   const needsAsk=typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function';
   let asked=false;
   async function enable(){
     try{
       if(needsAsk&&!asked){asked=true;if(await DeviceOrientationEvent.requestPermission()!=='granted')throw 0}
       addEventListener('deviceorientation',onTilt);set(true);
-      setTimeout(()=>{if(gyro.on&&!gyro.seen&&touch)msg.textContent='The tilt sensor is blocked where this page is open, so use the buttons or touch the sides.'},2000);
-    }catch(e){set(false);if(touch)msg.textContent='Tilt sensor access was not allowed. Use the buttons or touch the sides.'}
+      setTimeout(()=>{if(gyro.on&&!gyro.seen&&touch)msg.textContent=t('blocked')},2000);
+    }catch(e){set(false);if(touch)msg.textContent=t('denied')}
   }
   // on by default: Android & others start now; iPhone asks on your first tap
   if(needsAsk){const first=()=>{removeEventListener('touchend',first);if(gyro.on)enable()};addEventListener('touchend',first)}
@@ -278,9 +308,13 @@ function squeakVoice(text){
   }catch(e){}
 }
 let kidVoice=null;
+let zhVoice=null;
+const zscore=v=>(/zh[-_]cn/i.test(v.lang)?2:0)+(/tingting|ting-ting|meijia|mei-jia|xiaoxiao|xiaoyi|huihui|yaoyao|lili|sinji|普通话|female|女/i.test(v.name)?3:0)-(/kangkang|yunxi|yunyang|yunjian|male|男/i.test(v.name)?3:0);
 function pickVoice(){ // prefer child-like, then young/female voices; skip men's voices
   try{
-    const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));
+    const all=speechSynthesis.getVoices();
+    const zs=all.filter(v=>/^zh/i.test(v.lang)).sort((a,b)=>zscore(b)-zscore(a));zhVoice=zs[0]||null;
+    const vs=all.filter(v=>/^en/i.test(v.lang));
     if(!vs.length)return;
     const male=/\b(male|man|david|mark|daniel|alex|fred|george|guy|james|ryan|thomas|aaron|arthur|gordon|oliver|rishi|lee|tom|eddy|reed|rocko|grandpa|grandma|ralph|bruce|albert|bad news|bells|boing|bubbles|cellos|trinoids|whisper|wobble|zarvox|jester|organ|superstar)\b/i;
     const score=v=>male.test(v.name)?0:/child|kid|junior|girl|boy/i.test(v.name)?5:/samantha|ava|allison|ivy|kimberly|salli|joanna|jenny|aria|zira|susan|karen|tessa|fiona|victoria|kate|libby|sonia|emma|michelle|serena|moira|female|woman|google us english/i.test(v.name)?3:1;
@@ -293,14 +327,15 @@ function say(text,rate=1.75){
   try{
     if(!window.speechSynthesis)return false;
     speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(text);if(kidVoice)u.voice=kidVoice;
+    const u=new SpeechSynthesisUtterance(text);
+    if(lang==='zh'){u.lang='zh-CN';if(zhVoice)u.voice=zhVoice;rate=Math.min(rate,1.35)}else if(kidVoice)u.voice=kidVoice;
     u.pitch=2;u.rate=rate;u.volume=1; // highest pitch browsers allow, a bit fast = most kid-like
     speechSynthesis.speak(u);return true;
   }catch(e){return false}
 }
-const YELLS=[['Wheee!','whee'],['Yahoo!','yahoo'],['Woo-hoo!','woohoo'],['Yippee!','yippee'],['Hoo-hah!','hoohah'],['Yee-haw!','yeehaw'],['Higher!','higher'],['Look at me!','lookatme'],['Wa-hoo!','wahoo'],['Weee-hee!','weehee']];
+const YELLS=()=>t('yells');
 function yell(txt,key){
-  let w=txt;if(!w){const y=YELLS[(Math.random()*YELLS.length)|0];w=y[0];key=y[1]}
+  let w=txt;if(!w){const y=YELLS();w=y[(Math.random()*y.length)|0]}
   if(!say(w))squeakVoice(w);
   pops.push({x:Math.max(70,Math.min(W-70,p.x)),y:p.y-78,txt:w,t:1.4,c:'#e8457a'});
   yellT=1;lastYell=time;
@@ -382,7 +417,7 @@ function mixMusic(){ // crossfade by how high the camera is
 }
 function setMusic(on){
   musicOn=on;try{localStorage.setItem('pogoMusic',on?'on':'off')}catch(e){}
-  const b=document.getElementById('bm');b.textContent='Music: '+(on?'on':'off');b.setAttribute('aria-pressed',on);
+  const b=document.getElementById('bm');b.textContent=t('music')+(lang==='zh'?'：':': ')+t(on?'on':'off');b.setAttribute('aria-pressed',on);
   if(on)startMusic();
   if(mus.master)mus.master.gain.setTargetAtTime(on?.22:0,ac.currentTime,.1);
 }
@@ -398,7 +433,7 @@ addEventListener('pointerdown',stayAwake);addEventListener('keydown',stayAwake);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')stayAwake()});
 stayAwake();
 document.getElementById('bm').addEventListener('click',()=>setMusic(!musicOn));
-{const b=document.getElementById('bm');b.textContent='Music: '+(musicOn?'on':'off');b.setAttribute('aria-pressed',musicOn)}
+{const b=document.getElementById('bm');b.textContent=t('music')+(lang==='zh'?'：':': ')+t(musicOn?'on':'off');b.setAttribute('aria-pressed',musicOn)}
 
 function start(){
   if(!entry.hidden)return;
@@ -462,15 +497,15 @@ function update(dt){
 }
 function land(pl){
   p.st='sq';p.sq=SQ;p.pl=pl;p.vx=0;p.vy=0;p.y=pl.y-Math.cos(p.ang)*L;
-  const h=meters(pl.y),t=tip();
+  const h=meters(pl.y),tp=tip();
   const up=h-lastLandH,newMax=h>maxH;
   lastLandH=h;
   if(newMax)maxH=h;
-  if(newMax&&best>0&&h>best&&!recordYelled){recordYelled=true;yell('New record!','record')}
+  if(newMax&&best>0&&h>best&&!recordYelled){recordYelled=true;yell(t('record'))}
   else if(newMax&&up>0&&time-lastYell>2.2&&Math.random()<.45)yell();
-  const words=['boing!','sproing!','yay!','bwoing!','hop!'];
-  pops.push({x:wrap(t.x),y:pl.y-8,txt:up>0?'+'+up+'m':words[(Math.random()*words.length)|0],t:1,c:up>0?'#e8457a':INK});
-  for(let i=0;i<5;i++)bits.push({x:wrap(t.x),y:pl.y,vx:(Math.random()-.5)*160,vy:-Math.random()*90,t:.6,dust:true});
+  const words=t('pops');
+  pops.push({x:wrap(tp.x),y:pl.y-8,txt:up>0?'+'+up+t('m'):words[(Math.random()*words.length)|0],t:1,c:up>0?'#e8457a':INK});
+  for(let i=0;i<5;i++)bits.push({x:wrap(tp.x),y:pl.y,vx:(Math.random()-.5)*160,vy:-Math.random()*90,t:.6,dust:true});
   shake=up>0?4:2;
 }
 
@@ -596,7 +631,7 @@ function drawPaper(){
     if(by>-10&&by<H+10){
       ctx.strokeStyle='#e8457a';ctx.setLineDash([8,7]);ctx.lineWidth=2;
       ctx.beginPath();ctx.moveTo(50,by);ctx.lineTo(W,by);ctx.stroke();ctx.setLineDash([]);
-      ctx.textAlign='right';ctx.fillText('your best',W-10,by-7);
+      ctx.textAlign='right';ctx.font='18px '+FONT();ctx.fillText(t('yourBest'),W-10,by-7);
     }
   }
 }
@@ -673,8 +708,8 @@ function kid(x,gy,col,what,i,cheer){
     ctx.restore();
   }else{ // sign
     sline(x-2,y-26,x-9,y-48,i*11+6);sline(x+2,y-26,x+9,y-48,i*11+7);
-    ctx.fillStyle='#fff';ctx.fillRect(x-18,y-70,36,22);ctx.lineWidth=1.8;ctx.strokeRect(x-18,y-70,36,22);
-    ctx.fillStyle='#e8457a';ctx.font='16px "Gochi Hand",cursive';ctx.textAlign='center';ctx.fillText('GO!',x,y-54);
+    const sw=lang==='zh'?54:36;ctx.fillStyle='#fff';ctx.fillRect(x-sw/2,y-70,sw,22);ctx.lineWidth=1.8;ctx.strokeRect(x-sw/2,y-70,sw,22);
+    ctx.fillStyle='#e8457a';ctx.font='15px '+FONT();ctx.textAlign='center';ctx.fillText(t('go'),x,y-54);
   }
 }
 function drawScenery(){
@@ -874,7 +909,7 @@ function limb(pts,col,sd){
   ctx.strokeStyle=INK;
 }
 function hand(txt,x,y,size,col,align){
-  ctx.font=size+'px "Gochi Hand",cursive';ctx.textAlign=align||'center';
+  ctx.font=size+'px '+FONT();ctx.textAlign=align||'center';
   ctx.lineWidth=5;ctx.strokeStyle=PAPER;ctx.strokeText(txt,x,y);
   ctx.fillStyle=col||INK;ctx.fillText(txt,x,y);
 }
@@ -899,12 +934,12 @@ function draw(){
   for(const q of pops){ctx.globalAlpha=Math.min(1,q.t*1.5);hand(q.txt,q.x,q.y-camY-(1-q.t)*40,26,q.c)}
   ctx.globalAlpha=1;
   // HUD
-  hand(maxH+'m',W-14,40,38,INK,'right');
-  hand('best '+best+'m',W-14,66,20,'#e8457a','right');
+  hand(maxH+t('m'),W-14,40,38,INK,'right');
+  hand(t('best')+best+t('m'),W-14,66,20,'#e8457a','right');
   if(mode==='ready'){
     card('Pogo Doodle',['→ leans right, hop right','you fly along the stick','don\'t fly off the page!'],'space or tap to hop');
   }else if(mode==='over'){
-    card(p.x<-14||p.x>W+14?'Off the page!':'Oops!',['you reached '+maxH+'m',maxH>=best&&maxH>0?'new best!':'best: '+best+'m'],'space or tap to try again');
+    card(p.x<-14||p.x>W+14?t('offPage'):t('oops'),[t('reached')+maxH+t('m'),maxH>=best&&maxH>0?t('newBest'):t('bestC')+best+t('m')],t('again'));
   }
 }
 function card(title,lines,foot){
@@ -963,6 +998,17 @@ cv.addEventListener('pointerdown',e=>{
 const cvOff=()=>{if(cvKey){keys[cvKey]=false;cvKey=null}};
 cv.addEventListener('pointerup',cvOff);cv.addEventListener('pointerleave',cvOff);cv.addEventListener('pointercancel',cvOff);
 
+function applyLang(){
+  document.documentElement.lang=lang==='zh'?'zh-CN':'en';document.title=t('title');
+  document.querySelectorAll('[data-i]').forEach(el=>{el.textContent=t(el.dataset.i)});
+  $('help').innerHTML=t('help');nm.placeholder=t('ph');
+  $('bl').setAttribute('aria-label',t('tlA'));$('br').setAttribute('aria-label',t('trA'));$('lg').textContent=t('lg');
+  const sep=lang==='zh'?'：':': ';
+  $('bt').textContent=t('tilt')+sep+t(gyro.on?'on':'off');$('bm').textContent=t('music')+sep+t(musicOn?'on':'off');
+  $('tmsg').textContent='';renderScores();
+}
+$('lg').addEventListener('click',()=>{lang=lang==='zh'?'en':'zh';try{localStorage.setItem('pogoLang',lang)}catch(e){}applyLang()});
+applyLang();
 reset();mode='play';
 requestAnimationFrame(loop);
 }
