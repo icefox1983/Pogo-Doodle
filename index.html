@@ -388,6 +388,15 @@ function setMusic(on){
 }
 const kick=()=>{A();if(musicOn)startMusic()};
 addEventListener('pointerdown',kick,{once:true});addEventListener('keydown',kick,{once:true});
+/* keep the phone screen awake while the game is open (re-acquired after switching apps) */
+let wake=null;
+async function stayAwake(){
+  try{if(!('wakeLock' in navigator)||wake||document.visibilityState!=='visible')return;
+    wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}catch(e){wake=null}
+}
+addEventListener('pointerdown',stayAwake);addEventListener('keydown',stayAwake);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')stayAwake()});
+stayAwake();
 document.getElementById('bm').addEventListener('click',()=>setMusic(!musicOn));
 {const b=document.getElementById('bm');b.textContent='Music: '+(musicOn?'on':'off');b.setAttribute('aria-pressed',musicOn)}
 
