@@ -214,6 +214,7 @@ function onTilt(e){
 }
 
 function reset(){
+  if(typeof shuffleTrack==='function')shuffleTrack(); // a new song for every play
   plats=[{x:-20,w:W+40,y:0,type:'ground',c:'#8ff0a4',s:1}];
   drops=[];top=0;camY=-H+90;maxH=0;lastLandH=0;pops=[];bits=[];items=[];streaks=[];crits=[];fogs=[];drafts=[];rains=[];holes=[];critT=8;lastFog=0;lastDraft=0;lastRain=0;lastHole=0;slowT=0;lastSpring=0;
   wind.cur=wind.tgt=0;wind.ph='calm';wind.tm=8;
@@ -495,16 +496,41 @@ boing=slowed(boing);tone=slowed(tone);noiseHit=slowed(noiseHit);splatSnd=slowed(
    dreamy "space" (wide pad, glassy bells, sub pulse). All three share tempo and harmony, so the
    transitions are seamless; a shared hall reverb glues it together. ---------- */
 let musicOn=true;try{musicOn=localStorage.getItem('pogoMusic')!=='off'}catch(e){}
-const mus={started:false,next:0,step:0,earth:null,sky:null,space:null,master:null,noise:null,delay:null,rev:null,mix:[1,0,0]};
+const mus={pendingTrack:undefined,lastMel:0,started:false,next:0,step:0,earth:null,sky:null,space:null,master:null,noise:null,delay:null,rev:null,mix:[1,0,0]};
 const mtof=n=>440*Math.pow(2,(n-69)/12);
-const BPM=118,SD=60/BPM/4;
-// C  Am  F  G | C  Am  F  G   (8 bars, 16 steps each)
-const CH=[[60,64,67],[57,60,64],[57,60,65],[59,62,67],[60,64,67],[57,60,64],[57,60,65],[59,62,67]],BASS=[36,33,41,43,36,33,41,43];
-const MEL=[
- [76,-1,-1,79,-1,76,-1,72,74,-1,76,-1,72,-1,-1,-1],[72,-1,-1,76,-1,72,-1,69,71,-1,72,-1,69,-1,-1,-1],
- [69,-1,72,-1,77,-1,76,-1,74,-1,72,-1,74,-1,76,-1],[79,-1,-1,-1,77,-1,76,-1,74,-1,-1,71,74,-1,-1,-1],
- [76,-1,79,-1,84,-1,83,-1,81,-1,79,-1,76,-1,-1,-1],[81,-1,79,-1,76,-1,72,-1,74,-1,76,-1,72,-1,-1,-1],
- [77,-1,76,-1,74,-1,72,-1,69,-1,72,-1,77,-1,-1,-1],[79,-1,77,-1,74,-1,71,-1,74,-1,-1,-1,67,-1,-1,-1]];
+/* ---------- the playlist: six songs, each with ground / high-sky / space arrangements; a new one is
+   shuffled in for every play (never the same twice in a row). The higher you go, the more spacey and
+   sci-fi the arrangement: arpeggiated synths, a gliding theremin lead and the odd laser blip. ---------- */
+const _=-1;
+const TRACKS=[
+ {name:'Sunny Hop',bpm:118,lead:'oc',groove:0,
+  ch:[[60,64,67],[57,60,64],[57,60,65],[59,62,67],[60,64,67],[57,60,64],[57,60,65],[59,62,67]],bass:[36,33,41,43,36,33,41,43],
+  mel:[[76,_,_,79,_,76,_,72,74,_,76,_,72,_,_,_],[72,_,_,76,_,72,_,69,71,_,72,_,69,_,_,_],[69,_,72,_,77,_,76,_,74,_,72,_,74,_,76,_],[79,_,_,_,77,_,76,_,74,_,_,71,74,_,_,_],
+       [76,_,79,_,84,_,83,_,81,_,79,_,76,_,_,_],[81,_,79,_,76,_,72,_,74,_,76,_,72,_,_,_],[77,_,76,_,74,_,72,_,69,_,72,_,77,_,_,_],[79,_,77,_,74,_,71,_,74,_,_,_,67,_,_,_]]},
+ {name:'Pogo Original',bpm:132,lead:'chip',groove:1,
+  ch:[[60,64,67],[59,62,67],[57,60,64],[57,60,65]],bass:[36,43,45,41],
+  mel:[[72,_,76,_,79,_,76,74,72,_,_,74,76,_,_,_],[74,_,71,_,74,_,79,_,77,76,74,_,71,_,_,_],[72,_,76,_,81,_,79,76,77,_,76,_,72,_,_,_],[77,_,76,_,74,_,72,_,74,_,76,_,79,_,_,_]]},
+ {name:'Bubblegum',bpm:126,lead:'whistle',groove:2,
+  ch:[[60,65,69],[62,65,69],[62,65,70],[60,64,67],[60,65,69],[62,65,69],[62,65,70],[60,64,67]],bass:[41,38,46,36,41,38,46,36],
+  mel:[[77,_,77,_,76,_,72,_,74,_,76,_,77,_,_,_],[74,_,_,72,74,_,77,_,81,_,_,_,77,_,_,_],[74,_,74,_,77,_,74,_,70,_,72,_,74,_,_,_],[72,_,76,_,79,_,76,_,72,_,_,_,_,_,_,_],
+       [81,_,79,_,77,_,76,_,77,_,79,_,81,_,_,_],[84,_,_,81,_,77,_,74,77,_,_,_,74,_,_,_],[82,_,81,_,79,_,77,_,74,_,77,_,79,_,_,_],[79,_,76,_,72,_,74,_,76,_,_,_,77,_,_,_]]},
+ {name:'Minor Mischief',bpm:112,lead:'chip',groove:1,
+  ch:[[57,60,64],[57,60,65],[55,60,64],[55,59,62],[57,60,64],[57,60,65],[55,59,62],[56,59,64]],bass:[33,41,36,43,33,41,43,40],
+  mel:[[69,_,72,_,76,_,_,74,72,_,_,_,69,_,71,_],[72,_,_,_,69,_,65,_,69,_,72,_,_,_,_,_],[67,_,72,_,76,_,79,_,77,_,76,_,74,_,_,_],[74,_,71,_,67,_,_,_,71,_,74,_,_,_,_,_],
+       [81,_,_,79,76,_,_,_,79,_,76,_,72,_,_,_],[77,_,76,_,72,_,69,_,72,_,_,_,_,_,_,_],[74,_,76,_,79,_,77,_,76,_,74,_,71,_,_,_],[68,_,71,_,76,_,_,_,74,_,71,_,68,_,_,_]]},
+ {name:'Skyline',bpm:124,lead:'oc',groove:2,
+  ch:[[62,66,69],[59,62,66],[59,62,67],[61,64,69],[62,66,69],[61,66,69],[59,62,67],[61,64,69]],bass:[38,35,43,45,38,42,43,45],
+  mel:[[74,_,78,_,81,_,78,_,76,_,74,_,73,_,74,_],[71,_,_,74,_,78,_,_,76,_,74,_,71,_,_,_],[71,_,74,_,79,_,78,_,76,_,74,_,76,_,78,_],[76,_,_,_,73,_,76,_,81,_,_,_,_,_,_,_],
+       [86,_,_,85,_,81,_,78,_,81,_,_,78,_,_,_],[78,_,76,_,73,_,76,_,78,_,81,_,_,_,_,_],[83,_,81,_,79,_,78,_,76,_,78,_,79,_,_,_],[81,_,_,_,76,_,73,_,69,_,_,_,_,_,_,_]]},
+ {name:'Cloud Bounce',bpm:130,lead:'whistle',groove:0,
+  ch:[[59,62,67],[59,64,67],[60,64,67],[62,66,69],[59,62,67],[59,64,67],[60,64,69],[62,66,69]],bass:[43,40,36,38,43,40,45,38],
+  mel:[[79,_,_,_,74,_,79,_,83,_,81,_,79,_,_,_],[76,_,_,_,71,_,76,_,79,_,78,_,76,_,_,_],[72,_,76,_,79,_,84,_,83,_,79,_,76,_,_,_],[78,_,_,_,74,_,78,_,81,_,_,_,_,_,_,_],
+       [83,_,_,81,_,79,_,_,83,_,86,_,_,_,_,_],[83,_,_,79,_,76,_,_,79,_,83,_,_,_,_,_],[81,_,79,_,76,_,72,_,76,_,79,_,81,_,_,_],[78,_,_,_,74,_,_,_,66,_,69,_,74,_,_,_]]}
+];
+let TR=TRACKS[0],SD=60/TR.bpm/4,lastTrack=-1;
+function shuffleTrack(){ // pick a different song for the next play; it starts at the next bar
+  let i;do{i=Math.random()*TRACKS.length|0}while(TRACKS.length>1&&i===lastTrack);lastTrack=i;mus.pendingTrack=i;
+}
 function musIR(a,sec){const n=a.sampleRate*sec|0,b=a.createBuffer(2,n,a.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let l=0;for(let i=0;i<n;i++){l=l*.6+(Math.random()*2-1)*.4;d[i]=l*Math.pow(1-i/n,3)}}return b}
 function startMusic(){
   const a=A();if(!a||mus.started)return;
@@ -514,7 +540,7 @@ function startMusic(){
   mus.rev=a.createConvolver();mus.rev.buffer=musIR(a,2.4);const rg=a.createGain();rg.gain.value=.9;mus.rev.connect(rg).connect(mus.master);
   const lay=(send)=>{const g=a.createGain(),s=a.createGain();g.gain.value=0;s.gain.value=send;g.connect(mus.master);g.connect(s).connect(mus.rev);return g};
   mus.earth=lay(.14);mus.sky=lay(.32);mus.space=lay(.55);mus.earth.gain.value=1;
-  mus.delay=a.createDelay(1);mus.delay.delayTime.value=SD*3;const fb=a.createGain();fb.gain.value=.38;const dl=a.createBiquadFilter();dl.type='lowpass';dl.frequency.value=2600;
+  mus.delay=a.createDelay(1.5);mus.delay.delayTime.value=SD*3;const fb=a.createGain();fb.gain.value=.38;const dl=a.createBiquadFilter();dl.type='lowpass';dl.frequency.value=2600;
   mus.delay.connect(dl).connect(fb).connect(mus.delay);mus.dsky=a.createGain();mus.dspace=a.createGain();mus.delay.connect(mus.dsky).connect(mus.sky);mus.delay.connect(mus.dspace).connect(mus.space);
   mus.dsend=a.createGain();mus.dsend.connect(mus.delay);
   const nb=a.createBuffer(1,a.sampleRate*.6,a.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;mus.noise=nb;
@@ -551,33 +577,54 @@ function drum(dest,t,type,vol){
   f.type=P[0];f.frequency.value=P[1];aenv(g,t,vol,type==='shaker'?.03:.001,P[2]);s.connect(f).connect(g).connect(dest);s.start(t);s.stop(t+P[2]+.06);
   if(type==='snare'){const o=a.createOscillator(),og=a.createGain();o.frequency.setValueAtTime(210,t);o.frequency.exponentialRampToValueAtTime(150,t+.08);aenv(og,t,vol*.6,.001,.1);o.connect(og).connect(dest);o.start(t);o.stop(t+.12)}
 }
+function leadT(dest,f,t,dur,vol){ // track-flavoured ground lead
+  if(TR.lead==='chip'){const g=ac.createGain(),lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3000;aenv(g,t,vol*.7,.005,0,dur*.6,dur*.3);osc('square',f,t,t+dur,lp);lp.connect(g);g.connect(dest);return}
+  if(TR.lead==='whistle'){const g=ac.createGain();aenv(g,t,vol,.03,0,dur*.6,dur*.4);const o=osc('sine',f*2,t,t+dur*1.1,g);o.frequency.setValueAtTime(f*1.94,t);o.frequency.exponentialRampToValueAtTime(f*2,t+.05);g.connect(dest);return}
+  lead(dest,f,t,dur,vol,false);
+}
+function arp(dest,f,t,vol,cut){ // sci-fi arpeggiator voice: buzzy saw through a resonant filter
+  const g=ac.createGain(),lp=ac.createBiquadFilter();lp.type='lowpass';lp.Q.value=9;lp.frequency.setValueAtTime(cut*2.2,t);lp.frequency.exponentialRampToValueAtTime(cut*.6,t+.14);
+  aenv(g,t,vol,.003,.16);osc('sawtooth',f,t,t+.18,lp);osc('square',f/2,t,t+.18,lp,5);lp.connect(g);g.connect(dest);g.connect(mus.dsend)}
+function theremin(dest,f0,f,t,dur,vol){ // gliding sine with a wide, slow vibrato
+  const g=ac.createGain();aenv(g,t,vol,.12,0,dur*.6,dur*.5);const o=osc('sine',f0,t,t+dur*1.2,g);o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f,t+.18);
+  const v=ac.createOscillator(),vg=ac.createGain();v.frequency.value=5.5;vg.gain.setValueAtTime(0,t);vg.gain.linearRampToValueAtTime(f*.03,t+.4);v.connect(vg).connect(o.frequency);v.start(t);v.stop(t+dur*1.2+.03);
+  g.connect(dest);g.connect(mus.dsend)}
+function zap(dest,t,vol){ // little laser blip
+  const g=ac.createGain(),o=ac.createOscillator();o.type='square';const f=1200+Math.random()*1800;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.25,t+.18);
+  const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4000;aenv(g,t,vol,.002,.2);o.connect(lp).connect(g).connect(dest);g.connect(mus.dsend);o.start(t);o.stop(t+.22)}
 function playStep(i,t){
-  const bar=(i>>4)&7,st=i&15,ch=CH[bar],m=MEL[bar][st],[wE,wS,wP]=mus.mix,E=mus.earth,S=mus.sky,P=mus.space;
+  const nb=TR.ch.length,bar=(i>>4)%nb,st=i&15,ch=TR.ch[bar],m=TR.mel[bar][st],[wE,wS,wP]=mus.mix,E=mus.earth,S=mus.sky,P=mus.space,gr=TR.groove;
   if(wE>.02){ // ground: bouncy and bright
-    if(st===0||st===7||st===10)bass(E,mt(BASS[bar]+(st===7?12:0)),t,.28,.42);
+    if(gr===1?(st===0||st===6||st===8||st===14):gr===2?(st===0||st===3||st===8||st===11):(st===0||st===7||st===10))bass(E,mt(TR.bass[bar]+((st===6||st===7||st===14)?12:0)),t,.26,.42);
     if(st%4===2)skank(E,ch,t,.07);
-    if(st%2===0)marimba(E,mt(ch[(st>>1)%3]+12),t,.07);
-    if(m>0)lead(E,mt(m),t,SD*2.2,.13,false);
-    if(st===0||st===8||st===11)drum(E,t,'kick',.55);if(st===4||st===12)drum(E,t,'snare',.22);if(st%2===0)drum(E,t,'hat',st%4?.05:.08);
+    if(st%2===0)marimba(E,mt(ch[(st>>1)%3]+12),t,.06);
+    if(m>0)leadT(E,mt(m),t,SD*2.2,.13);
+    if(gr===2){if(st===0||st===8)drum(E,t,'kick',.55);if(st===4||st===12)drum(E,t,'snare',.2);if(st%2===0)drum(E,t,'hat',.06);if(st%4===3)drum(E,t,'hat',.04)}
+    else{if(st%8===0||(gr===0&&st===11))drum(E,t,'kick',.55);if(st===4||st===12)drum(E,t,'snare',.22);if(st%2===0)drum(E,t,'hat',st%4?.05:.08)}
   }
-  if(wS>.02){ // high sky: light and floating
+  if(wS>.02){ // high sky: light and floating, a first hint of synth
     if(st===0)pad(S,ch,t,SD*16,.035,1100);
-    if(st===0||st===8)bass(S,mt(BASS[bar]),t,.6,.16,.05);
+    if(st===0||st===8)bass(S,mt(TR.bass[bar]),t,.6,.16,.05);
     if(st%2===0)kalimba(S,mt(ch[[0,1,2,1][(st>>1)%4]]+12+(st>=8?12:0)),t,.07);
     if(m>0&&st%4===0)lead(S,mt(m),t,SD*4,.12,true);
     if(st%4===2)drum(S,t,'shaker',.06);if(st===0)drum(S,t,'kick',.14);
+    if(st%4===1)arp(S,mt(ch[(st>>2)%3]+24),t,.018,900);
   }
-  if(wP>.02){ // space: wide, slow and glassy
+  if(wP>.02){ // space: sci-fi — pulsing arpeggiator, theremin lead, glassy bells, laser blips
     if(st===0)pad(P,ch.map(n=>n-12).concat([ch[0]]),t,SD*16,.04,700);
-    if(st===0)bass(P,mt(BASS[bar]-12),t,SD*14,.16,.25);
-    if(st%3===0){const n=ch[(st/3|0)%3]+24;bell(P,mt(n),t,.05)}
-    if(m>0&&st===0)bell(P,mt(m+12),t,.06);
+    if(st===0)bass(P,mt(TR.bass[bar]-12),t,SD*14,.16,.25);
+    {const seq=[0,1,2,1,0,2,1,2],oct=(st>>3)?24:12;arp(P,mt(ch[seq[st&7]]+oct),t,.035,600+500*Math.sin((i/16)*0.7))}
+    if(m>0&&st%4===0){const prev=mus.lastMel||m;theremin(P,mt(prev+12),mt(m+12),t,SD*4,.06);mus.lastMel=m}
+    if(st===0)bell(P,mt(ch[2]+24),t,.04);
+    if(st===14&&Math.random()<.35)zap(P,t,.03);
     if(st===0||st===10)drum(P,t,'kick',.09);
   }
 }
 function schedMusic(){
   if(!ac||!mus.started)return;
-  while(mus.next<ac.currentTime+.15){playStep(mus.step,mus.next);mus.next+=SD*(slowT>0?2:1);mus.step=(mus.step+1)%128}
+  while(mus.next<ac.currentTime+.15){
+    if(mus.pendingTrack!==undefined&&(mus.step&15)===0){TR=TRACKS[mus.pendingTrack];SD=60/TR.bpm/4;mus.delay.delayTime.setTargetAtTime(SD*3,mus.next,.05);mus.pendingTrack=undefined;mus.step=0}
+    playStep(mus.step,mus.next);mus.next+=SD*(slowT>0?2:1);mus.step=(mus.step+1)%(TR.ch.length*16)}
 }
 function mixMusic(){ // crossfade by how high the camera is: ground -> high sky -> space
   if(!mus.started)return;
