@@ -277,7 +277,7 @@ function gen(limit){
     // fog bank hiding a stretch of platforms
     if(h>4400&&lastFog-top>3200&&Math.random()<.03){fogs.push({y0:top-20,y1:top-300});lastFog=top}
     // updraft column (lifts you), rain cloud (heavier gravity under it)
-    if(h>2000&&lastDraft-top>2600&&Math.random()<.04){drafts.push({x:Math.max(10,Math.min(W-140,x+w/2-65+(Math.random()-.5)*160)),w:130,y0:top+40,y1:top-440});lastDraft=top}
+    if(h>2000&&lastDraft-top>2600&&Math.random()<.04){drafts.push({x:Math.max(10,Math.min(W-140,x+w/2-65+(Math.random()-.5)*160)),w:130,y0:top+40,y1:top-440,life:5+Math.random()*3,str:1});lastDraft=top}
     else if(h>3200&&lastRain-top>2200&&Math.random()<.045){rains.push({x:75+Math.random()*(W-150),w:130,y:top-210,life:6+Math.random()*4,fade:1});lastRain=top}
   }
 }
@@ -287,6 +287,32 @@ const wrap=x=>((x%W)+W)%W;
 
 /* sound */
 let ac=null;
+/* slow motion for sound effects: while time runs at half speed every one-shot effect is scheduled on a
+   stretched timeline (2x longer) at a lower pitch, like a slowed-down tape. Implemented once, for all
+   effects, by warping the times and frequencies they schedule while WARP is set. */
+let WARP=null;const FREQ=new WeakSet(),DTIME=new WeakSet();
+(function(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const P=AC.prototype;
+    const wrapC=(name,reg)=>{const o=P[name];if(!o)return;P[name]=function(...a){const n=o.apply(this,a);try{reg(n)}catch(e){}return n}};
+    wrapC('createOscillator',n=>FREQ.add(n.frequency));wrapC('createBiquadFilter',n=>FREQ.add(n.frequency));
+    wrapC('createDelay',n=>DTIME.add(n.delayTime));
+    wrapC('createBufferSource',n=>{if(WARP)n.playbackRate.value=1/WARP.k});
+    const AP=window.AudioParam&&AudioParam.prototype;if(!AP)return;
+    const wt=t=>WARP?WARP.now+(t-WARP.now)*WARP.k:t,wv=(par,v)=>!WARP?v:FREQ.has(par)?v*WARP.p:DTIME.has(par)?v*WARP.k:v;
+    for(const m of ['setValueAtTime','linearRampToValueAtTime','exponentialRampToValueAtTime']){const o=AP[m];AP[m]=function(v,t){return o.call(this,wv(this,v),wt(t))}}
+    const st=AP.setTargetAtTime;AP.setTargetAtTime=function(v,t,c){return st.call(this,wv(this,v),wt(t),WARP?c*WARP.k:c)};
+    const d=Object.getOwnPropertyDescriptor(AP,'value');
+    if(d&&d.set)Object.defineProperty(AP,'value',{get:d.get,set(v){d.set.call(this,wv(this,v))},configurable:true});
+    const SN=window.AudioScheduledSourceNode?AudioScheduledSourceNode.prototype:null;
+    for(const proto of [SN,window.OscillatorNode&&OscillatorNode.prototype,window.AudioBufferSourceNode&&AudioBufferSourceNode.prototype].filter(Boolean)){
+      for(const m of ['start','stop']){if(!Object.prototype.hasOwnProperty.call(proto,m))continue;const o=proto[m];proto[m]=function(t,...r){return o.call(this,t===undefined?t:wt(t),...r)}}}
+  }catch(e){}
+})();
+function slowed(fn){return function(...args){
+  if(!(slowT>0)||WARP||!ac)return fn.apply(this,args);
+  WARP={k:2,p:.6,now:ac.currentTime};try{return fn.apply(this,args)}finally{WARP=null}}}
+
 function A(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}catch(e){return null}}
 function boing(pitch=1){ // cartoon "bowrinngg": twangy spring with a decaying wobble and a wah sweep
   const a=A();if(!a)return;
@@ -344,7 +370,8 @@ function windSound(level,dir){
       wsnd.g=a.createGain();wsnd.g.gain.value=0;wsnd.pan=a.createStereoPanner?a.createStereoPanner():a.createGain();
       wsnd.src.connect(wsnd.f).connect(wsnd.g).connect(wsnd.pan).connect(a.destination);wsnd.src.start();
     }
-    const tt=a.currentTime;wsnd.g.gain.setTargetAtTime(level*.22,tt,.25);wsnd.f.frequency.setTargetAtTime(350+level*650+Math.sin(time*2.3)*120*level,tt,.2);
+    const tt=a.currentTime,sl=slowT>0;wsnd.g.gain.setTargetAtTime(level*.22,tt,.25);wsnd.f.frequency.setTargetAtTime((350+level*650+Math.sin(time*2.3)*120*level)*(sl?.6:1),tt,.2);
+    wsnd.src.playbackRate.setTargetAtTime(sl?.5:1,tt,.15);
     if(wsnd.pan.pan)wsnd.pan.pan.setTargetAtTime(-dir*.6*Math.min(1,level*2),tt,.3);
   }catch(e){}
 }
@@ -390,7 +417,7 @@ function squeakVoice(text){
   const a=A();if(!a)return;
   try{
     const groups=text.toLowerCase().match(/[aeiouy]+/g)||['a'];
-    let t=a.currentTime+.01;const sl=slowT>0,base=(780+Math.random()*220)*(sl?.6:1);
+    let t=a.currentTime+.01;const sl=false,base=780+Math.random()*220;
     groups.forEach((g,i)=>{
       const last=i===groups.length-1,dur=(last?.32:.12+Math.random()*.04)*(sl?2:1);
       const f0=base*(1+(i%2?.12:-.05)+Math.random()*.1),f1=last?f0*1.6:f0*1.15;
@@ -414,16 +441,24 @@ function pickVoice(){ // prefer child-like, then young/female voices; skip men's
   }catch(e){}
 }
 try{pickVoice();speechSynthesis.addEventListener('voiceschanged',pickVoice)}catch(e){}
+let speechOK=null,speechFails=0; // true once an utterance has actually started; false after speech failed to start twice in a row
 function say(text,rate=1.75){
   try{
-    if(!window.speechSynthesis)return false;
-    speechSynthesis.cancel();
+    if(!window.speechSynthesis||speechOK===false)return false;
+    const ss=speechSynthesis;if(ss.speaking||ss.pending)ss.cancel();if(ss.paused)ss.resume();
     const u=new SpeechSynthesisUtterance(text);
     u.lang='en-US';if(kidVoice)u.voice=kidVoice; // the squeaky English kid voice in both languages
     u.pitch=2;u.rate=rate;u.volume=1; // highest pitch browsers allow, a bit fast = most kid-like
-    if(slowT>0){u.pitch=1;u.rate=rate*.5;u.volume=.7} // slow motion: a slowed-down, lower voice
-    speechSynthesis.speak(u);return true;
+    if(slowT>0){u.pitch=.6;u.rate=Math.max(.5,rate*.45);u.volume=.8} // slow motion: a slowed-down, deeper voice
+    let started=false;u.onstart=()=>{started=true;speechOK=true;speechFails=0};
+    // some browsers (and phones whose speech was never unlocked) silently drop speech: fall back to the synthesized voice
+    setTimeout(()=>{if(!started){try{ss.cancel()}catch(e){}if(++speechFails>=2&&speechOK!==true)speechOK=false;squeakVoice(text)}},700);
+    setTimeout(()=>ss.speak(u),30); // speaking in the same tick as cancel() is dropped by Chrome and Safari
+    return true;
   }catch(e){return false}
+}
+function unlockSpeech(){ // iOS/Safari only allow speech after one utterance started inside a tap
+  try{if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.onstart=()=>{speechOK=true};speechSynthesis.speak(u)}catch(e){}
 }
 const YELLS=()=>t('yells');
 function yell(kind){ // shows the line in the game's language, always says it in English
@@ -452,6 +487,8 @@ function scream(){ // high cartoon "aaaaah" that drops away into the distance
     o.start(t);vib.start(t);o.stop(end+.05);vib.stop(end+.05);
   }catch(e){}
 }
+boing=slowed(boing);tone=slowed(tone);noiseHit=slowed(noiseHit);splatSnd=slowed(splatSnd);pickup=slowed(pickup);whistle=slowed(whistle);squeakVoice=slowed(squeakVoice);scream=slowed(scream);
+{const bp=balloonPop;balloonPop=function(x,y){return slowed(bp)(x,y)}}
 /* ---------- background music: bouncy "earth" band that crossfades into a dreamy "space" band ---------- */
 let musicOn=true;try{musicOn=localStorage.getItem('pogoMusic')!=='off'}catch(e){}
 const mus={started:false,next:0,step:0,earth:null,space:null,master:null,noise:null,delay:null};
@@ -515,7 +552,7 @@ function setMusic(on){
   if(on)startMusic();
   if(mus.master)mus.master.gain.setTargetAtTime(on?.22:0,ac.currentTime,.1);
 }
-const kick=()=>{A();if(musicOn)startMusic()};
+const kick=()=>{A();unlockSpeech();if(musicOn)startMusic()};
 addEventListener('pointerdown',kick,{once:true});addEventListener('keydown',kick,{once:true});
 /* keep the phone screen awake while the game is open (re-acquired after switching apps) */
 let wake=null;
@@ -587,8 +624,8 @@ function update(dt){
     p.vy+=(p.vy<0?G:GD)*gf*(p.wet>0&&p.umb<=0?1.6:1)*dt;
     if(p.inDraft){ // updraft: lift that eases off near the top, sideways drift calmed and steered by your lean, no wind inside
       const d=p.inDraft,top=Math.min(1,Math.max(0,(p.y-25-d.y1)/120));
-      p.vy=Math.max(-420,p.vy-G*gf*(.6+.7*top)*dt);
-      p.vx+=((p.ang/MAXA)*150+(d.x+d.w/2-p.x)*.8-p.vx)*Math.min(1,dt*5); // pulls you to the middle unless you lean out
+      p.vy=Math.max(-420*d.str,p.vy-G*gf*(.6+.7*top)*d.str*dt);
+      p.vx+=((p.ang/MAXA)*150+(d.x+d.w/2-p.x)*.8*d.str-p.vx)*Math.min(1,dt*5*d.str); // pulls you to the middle unless you lean out
     }else p.vx+=wind.cur*dt;
 
     if(p.umb>0&&p.vy>0){p.vy=Math.min(p.vy,95);p.vx+=((p.ang/MAXA)*200-p.vx)*Math.min(1,dt*2.5)} // umbrella: slow fall, steer with your lean
@@ -616,6 +653,7 @@ function update(dt){
     updWind(dt);
     p.umb=Math.max(0,p.umb-dt);
     for(const r of rains){const sy=r.y-camY;if(sy<H&&sy>-320){if(r.life>0)r.life-=dt;else r.fade-=dt/1.5}}
+    for(const d of drafts){if(d.y0-camY>-20&&d.y1-camY<H+20&&d.life>0)d.life-=dt;d.str=Math.max(0,Math.min(1,d.life/1.5))} // updrafts blow for a few seconds, then die down like the rain
     if(p.foot>0){p.foot-=dt;if(p.foot<=0){p.foot=0;const tp=tip();drops.push({x:tp.x,y:tp.y,vx:(Math.random()-.5)*120,vy:-120,r:p.ang,vr:(Math.random()<.5?-1:1)*6});whistle(700,250,.6,.08,0)}} // wide foot lasts 10 s, then drops off
     p.wet=Math.max(0,p.wet-dt);
     const bx=p.x+Math.sin(p.ang)*25,by=p.y-25*Math.cos(p.ang);
@@ -658,7 +696,7 @@ function rainSound(level){
       const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=900;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=6500;
       rsnd.g=a.createGain();rsnd.g.gain.value=0;rsnd.src.connect(hp).connect(lp).connect(rsnd.g).connect(a.destination);rsnd.src.start();
     }
-    rsnd.g.gain.setTargetAtTime(level*.16,a.currentTime,.6);
+    rsnd.g.gain.setTargetAtTime(level*.16,a.currentTime,.6);rsnd.src.playbackRate.setTargetAtTime(slowT>0?.5:1,a.currentTime,.15);
   }catch(e){}
 }
 function rainLevel(){ // 1 inside a rain column, fading to 0 about 200 px away
@@ -668,7 +706,7 @@ function rainLevel(){ // 1 inside a rain column, fading to 0 about 200 px away
 }
 function env(dt){
   const bx=p.x,by=p.y-25,popAt=(k,c)=>pops.push({x:Math.max(80,Math.min(W-80,bx)),y:by-60,txt:t(k),t:1.2,c});
-  const inD=drafts.find(d=>bx>d.x&&bx<d.x+d.w&&by<d.y0&&by>d.y1)||false;
+  const inD=drafts.find(d=>d.str>0&&bx>d.x&&bx<d.x+d.w&&by<d.y0&&by>d.y1)||false;
   if(inD&&!p.inDraft){whistle(380,900,.7,.08,3);popAt('updraft','#2b8fd6')}p.inDraft=inD;
   const inR=rains.some(r=>r.life>0&&bx>r.x-r.w/2&&bx<r.x+r.w/2&&by>r.y&&by<r.y+300);
   if(inR&&p.umb<=0)p.wet=.25; // heavier only while the rain falls on you
@@ -1264,17 +1302,17 @@ function sloIcon(x,y,s){
   ctx.lineWidth=3.4;ctx.beginPath();ctx.moveTo(-15,-21);ctx.lineTo(15,-21);ctx.moveTo(-15,21);ctx.lineTo(15,21);ctx.stroke();ctx.restore();
 }
 function drawDraft(d){
-  const a=d.y1-camY,b=d.y0-camY;if(b<-20||a>H+20)return;
+  const a=d.y1-camY,b=d.y0-camY;if(b<-20||a>H+20||d.str<=0)return;
   const pad=50,x0=d.x-pad,x1=d.x+d.w+pad,hgt=b-a;
-  ctx.save();
+  ctx.save();const S=d.str; // fades as the updraft dies down
   // soft column: fades out to the sides and at both ends
   const gx=ctx.createLinearGradient(x0,0,x1,0);gx.addColorStop(0,'rgba(170,220,255,0)');gx.addColorStop(.35,'rgba(170,220,255,.24)');gx.addColorStop(.65,'rgba(170,220,255,.24)');gx.addColorStop(1,'rgba(170,220,255,0)');
   ctx.fillStyle=gx;
-  const steps=16;for(let i=0;i<steps;i++){const y=a+hgt*i/steps,u=(i+.5)/steps,fade=Math.min(1,u/.25,(1-u)/.25);ctx.globalAlpha=fade;ctx.fillRect(x0,y,x1-x0,hgt/steps+1)}
+  const steps=16;for(let i=0;i<steps;i++){const y=a+hgt*i/steps,u=(i+.5)/steps,fade=Math.min(1,u/.25,(1-u)/.25);ctx.globalAlpha=fade*S;ctx.fillRect(x0,y,x1-x0,hgt/steps+1)}
   // rising wisps that fade near the edges
   ctx.strokeStyle='#ffffff';ctx.lineCap='round';
   for(let k=0;k<9;k++){const yy=b-((time*95+k*hgt/9)%hgt),u=(b-yy)/hgt,al=Math.min(1,u/.2,(1-u)/.2);if(al<=0)continue;
-    const cx=d.x+d.w/2+Math.sin(yy*.04+k*1.7)*(d.w*.3),sp=8+(k%3)*3;ctx.globalAlpha=al*.7;ctx.lineWidth=2.4;
+    const cx=d.x+d.w/2+Math.sin(yy*.04+k*1.7)*(d.w*.3),sp=8+(k%3)*3;ctx.globalAlpha=al*.7*S;ctx.lineWidth=2.4;
     ctx.beginPath();ctx.moveTo(cx-sp,yy+sp*.7);ctx.quadraticCurveTo(cx,yy-2,cx+sp,yy+sp*.7);ctx.stroke()}
   ctx.restore();
 }
